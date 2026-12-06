@@ -4,22 +4,23 @@
 % Modified by Zack Phillips, 04/17/18
 
 %Derived from code developed by Lei Tian, lei_tian@alum.mit.edu
-%For ref: Lei Tian, et.al, Biomedical Optics Express 5, 2376-2389 (2014).
+%For ref: Lei Tian, et.al, Biomedical Optics Express 4, 2376-2389 (2014).
 
 %% Input Parameters
 addpath('Utilities');
 
 %Input and output directories
-base_dir = ['.' filesep 'data' filesep];
+base_dir = ['.' filesep 'data1' filesep]; % <--- PATCH: Pointing to data1
 
 % This is the file header - _input or _output_selfCal will be appended
 in_file = 'LED_RT';
 
 % Determine Calibration Type
+% Determine Calibration Type
 % opts.position_calibration_type='no_calibration';
 % opts.position_calibration_type='precalibrated';
 % opts.position_calibration_type='online_nonrigid';
-opts.position_calibration_type='online_rigid';
+ opts.position_calibration_type='online_rigid';
 % opts.position_calibration_type='online_rigid_smooth';
 % opts.position_calibration_type='simulated_annealing';
     
@@ -34,18 +35,18 @@ else
 end
 
 newBk=false;
-useUserNA=false;%true; %Use user-defined NA ***Takes precedence if both this and use_calibrationNA=true
-use_calibrationNA=false; %Use calibrated NA
+useUserNA=false;
+use_calibrationNA=true; % <--- PATCH: true to use NA_cal from selfCal
 NA_user=0.50;
 
-use_dpc_initialization=0;
+use_dpc_initialization=0; % <--- PATCH: Set to 0 (dpc_phaseimaging.m is missing)
 % Options
 nUsed=0; %0=all; -1=BF; >0, use that # sorted from lowest to highest NA
 z0=0; %Defocus amount (um)
 opts.tol = 1; %tol: maximum change of error allowed in two consecutive iterations
-opts.maxIter = 10; %maxIter: maximum iterations 
-opts.minIter = 4; %minIter: minimum iterations
-opts.monotone = 1; %monotone (1, default): if monotone, error has to monotonically dropping when iters>minIter
+opts.maxIter = 50; %maxIter: maximum iterations 
+opts.minIter = 25; %minIter: minimum iterations
+opts.monotone = 1; %monotone (1, default)
 opts.iters = 1; %Initialize iteration counter
 
 % Display parameters
@@ -53,12 +54,12 @@ opts.display = 1; %display: display results (0: no (default) 1: yes)
 opts.mode = 'real'; %mode: display in 'real' space or 'fourier' space
 
 % Propagation type
-opts.Prop_mode=0; %Propagation mode; if 0, Fresnel propagation; otherwise, angular spectrum
+opts.Prop_mode=0;
 
 % Regularization & other processing controls
 opts.OP_alpha = 10; %OP_alpha: regularization parameter for Object
 opts.OP_beta =1; %OP_beta: regularization parameter for Pupil
-opts.calbratetol = 1e-1; %calbratetol: parameter in controlling error tolerance in sa (simulated annealing)
+opts.calbratetol = 1e-1;
 opts.saveIterResult=false;
 
 % Parameters for darkfield calibration
@@ -66,7 +67,7 @@ opts.scanRange=1;
 opts.radialPenalty=0;
 opts.gradIter=1;
 
-% Parameters for removal of outliers (fitting to a rigid transform)
+% Parameters for removal of outliers
 opts.transMethod='rigidScale';
 opts.transAlpha=2;
 opts.transScale=0.5;
@@ -74,8 +75,8 @@ opts.transTol=0.05;
 opts.n_r=1;
 
 %% FFT Operators
-F = @(x) ifftshift(fft2(fftshift(x))); %Fourier Transform
-Ft = @(x) ifftshift(ifft2(fftshift(x))); %Inverse Fourier Transform
+F = @(x) ifftshift(fft2(fftshift(x))); 
+Ft = @(x) ifftshift(ifft2(fftshift(x))); 
 upsamp = @(x) padarray(x,[(nObj(1)-NsampR(1))/2,(nObj(2)-NsampR(2))/2]);  
 
 %% Load data
@@ -99,45 +100,27 @@ NsampR=size(I);
 numImg=NsampR(3);
 NsampR=NsampR(1:2);
 
-IbkThr=300;%2000; %Background threshold
-if 1
-    Bk= dataset.metadata.bk;
-if newBk
-    [bkC1, bkC2]=getRegions_bk(imgR(:,:,147)); %Displays sample image and asks user for input
-    Bk(1,:) = mean(double(reshape(imgR(bkC1(1):bkC1(2),bkC1(3):bkC1(4),:),[],nImg))); 
-    Bk(2,:) = mean(double(reshape(imgR(bkC2(1):bkC2(2),bkC2(3):bkC2(4),:),[],nImg)));
-    
-end
-IBk= mean(Bk)'; %Take the mean across the two regions
+IbkThr=300;
+Bk= dataset.metadata.bk;
+IBk= mean(Bk)'; 
 
-if IBk(1)>IbkThr %Set the first one, if it's above the threshold
+if IBk(1)>IbkThr 
     IBk(1)=IbkThr;
 end
 for ii=2:length(IBk)
     if IBk(ii)>IbkThr
-        IBk(ii)=IBk(ii-1); %If above the threshold, is brightfield; set to previous value
+        IBk(ii)=IBk(ii-1); 
     end
 end
-else
-    %IBk = fpmData.metadata.bk;
-
-    I = double(I);
-    IBk = double(IBk);
-    I = I - repmat(permute(IBk,[3 2 1]), [NsampR 1]);
-end
-
 
 I = double(I);
 I = I - repmat(permute(IBk,[3 2 1]), [NsampR 1]);
-%I = I - repmat(permute(IBk,[3 2 1]),[NsampR 1]);
-I(I<0)=0; %Where the region of interest < background, zero it out
-
+I(I<0)=0; 
 
 %Make the output directory if it does not already exist
 if ~exist(outDir, 'dir')
     mkdir(outDir) 
 end
-
 
 %% Load pre-calibration data
 if contains(opts.position_calibration_type, 'precalibrate') || contains(opts.position_calibration_type, 'online') 
@@ -147,51 +130,42 @@ end
 
 %% Process according to options
 
-con=NsampR(1).*dpix_c./mag; %Conversion factor (pixels/(1/um))
+con=NsampR(1).*dpix_c./mag; 
 
-%Figure out which illumination to use
 if use_calibrationNA
     freqUV=freqUV_cal;
 else
     freqUV=freqUV_design;
 end
 
-illumNA=sqrt(sum(freqUV.^2,2)).*lambda; %abs(NA) of each illum
-[illumNA,idx]=sort(illumNA); %Sort from smallest to largest
-%Sort everything else as well
+illumNA=sqrt(sum(freqUV.^2,2)).*lambda;
+[illumNA,idx]=sort(illumNA);
 I=I(:,:,idx);
 freqUV=freqUV(idx,:);
 freqUV_cal=freqUV_cal(idx,:);
 freqUV_design=freqUV_design(idx,:);
 DFI=DFI(idx);
 
-%Apply filter on which images to use
 if nUsed==0
-    %All
     idxUsed=1:numImg;
 elseif nUsed<0
-    %Brightfield
     idxUsed=~DFI;
 else
-    %Specified number
     idxUsed=1:nUsed;
-
 end
 
-%Select the images to be used
 illumNA=illumNA(idxUsed);
 I=I(:,:,idxUsed);
 freqUV=freqUV(idxUsed,:);
 DFI=DFI(idxUsed);
-numImg=length(idxUsed); %Number of images
+numImg=length(idxUsed); 
 
-%Figure out which NA to use
 if useUserNA 
-    NA=NA_user; %User-defined
+    NA=NA_user; 
 elseif use_calibrationNA
-    NA=NA_cal; %Calibrated-defined
+    NA=NA_cal; 
 else
-    NA=NA_obj; %System-defined
+    NA=NA_obj; 
 end
 
 %% Set up system
@@ -199,87 +173,85 @@ end
 
 sumI=sum(I,3)/size(I,3);
 
-
 if use_dpc_initialization
     opts.O0 = initDPC( I, freqUV.*lambda, illumNA, NA_obj, lambda, dpix_c./mag, NsampR, nObj );
 else
-    opts.O0 = imresize(sqrt(sumI),nObj); %O0: initial guess for obj (in real space) %Initialize to normalized coherent sum
+    opts.O0 = imresize(sqrt(sumI),nObj); 
 end
 
 % Calibrate relative intensity of each LED
-relInt=cos(asin(illumNA)) .^ 4.15; % Defined in Phillips et. al. 2015
-opts.scale = ones(numImg,1); % LED brightness map (but all galvo presumed to be same value)
-opts.P0 = w_NA; %P0: initial guess for P
-opts.Ps = w_NA; %Pupil support
-opts.H0 =defineProp(lambda, z0, k0, opts.Prop_mode); %Defocus kernel (or other known aberration)
+relInt=cos(asin(illumNA)) .^ 4.15; 
+opts.scale = ones(numImg,1); 
+opts.P0 = w_NA; 
+opts.Ps = w_NA; 
+opts.H0 =defineProp(lambda, z0, k0, opts.Prop_mode); 
 
-opts.F = F; % F: operator of Fourier transform 
-opts.Ft = Ft; % Ft: operator of inverse Fourier transform
-opts.con=con; % Save the conversion factor
+opts.F = F; 
+opts.Ft = Ft; 
+opts.con=con; 
 
 %spatial coordiates for object space
 opts.x_obj=x;
 opts.y_obj=y;
 
-opts.dpix_mF=(dpix_c/mag)*NsampR(1)/nObj(1); %Pixel size of new image at sample plane
+opts.dpix_mF=(dpix_c/mag)*NsampR(1)/nObj(1); 
 opts.freqUV_design=freqUV_design(idxUsed,:);
 
 %% Reconstruct
+% --- PATCH: Pass DFI mask into opts for rigid fit exclusion ---
+opts.DFI = DFI; 
+% ---------------------------------------------------------------
+
 [objR, Pupil, errorR, scaleR, freqUV_final, t_total] = fpmFunc(I, nObj, freqUV, opts);
+
 %% Plot
-outFile = in_file;  % or the intended output name
+outFile = in_file; 
 param = outFile;
-% ...
-figH=figure(); imagesc(-angle(objR)); %caxis([-.6,0.6])
+
+figH=figure(); imagesc(-angle(objR)); 
 axis image; colormap gray; axis off; title(['Phase(Obj); param = ' param ]); colorbar; set(figH,'color','w')
-% saveas(figH,[outDir outFile  '_phObjR'],'fig');
-% export_fig([outDir outFile '_phObjR.png']);
+
 figH=figure(); imagesc(abs(objR)); axis image; colormap gray; title(['abs(Obj); param = ' param ]); colorbar; set(figH,'color','w')
-% saveas(figH,[outDir outFile '_absObjR'],'fig');
-% export_fig([outDir outFile '_absObjR.png']);
-% figH=figure(); imagesc(abs(F(objR))); axis image; title(['abs(F(Obj)); param = ' param ]); colorbar; caxis([0 1e5]); set(figH,'color','w')
-% saveas(figH,[outDir outFile '_absObjF'],'fig');
-% export_fig([outDir outFile '_absObjF.png']);
+
 figH=figure(); imagesc(angle(Pupil)); axis image; title(['Phase(Pupil); param = ' param ]); colorbar; set(figH,'color','w'); colormap gray
 figH=figure(); imagesc(abs(Pupil)); axis image; title(['Amplitude(Pupil); param = ' param ]); colorbar; set(figH,'color','w')
-% % saveas(figH,[outDir outFile '_phPup'],'fig');
-% % export_fig([outDir outFile '_phPup.png']);
-% 
-% [n,nbin]=hist(abs(objR(:).^2),100);
-% [~,mI]=max(n);
-% figH=figure(); imagesc((abs(objR.^2))./nbin(mI)); axis image; colormap gray; title(['Intensity; param = ' param ]); colorbar; set(figH,'color','w')
-% caxis([0 2])
-% saveas(figH,[outDir outFile '_int'],'fig');
-% export_fig([outDir outFile '_int.png']);
 
-%
 figure();
-plot(freqUV_design(:,1), freqUV_design(:,2), 'ro', 'MarkerSize', 6, 'LineWidth', 1); hold on;
+hold on;
+
+plot(freqUV_design(:,1), freqUV_design(:,2), 'ro', 'MarkerSize', 6, 'LineWidth', 1);
 plot(freqUV_cal(:,1),    freqUV_cal(:,2),    'bs', 'MarkerSize', 6, 'LineWidth', 1);
 plot(freqUV(:,1),        freqUV(:,2),        'g^', 'MarkerSize', 6, 'LineWidth', 1);
-plot(freqUV_final(:,1),  freqUV_final(:,2),  'kx', 'MarkerSize', 6, 'LineWidth', 1);
-axis image;
-legend('Designed', 'Precalibrated', 'Initialization', 'Final');
-title('LED Positions');
+plot(freqUV_final(:,1),  freqUV_final(:,2),  'kx', 'MarkerSize', 7, 'LineWidth', 1.5);
+
+axis equal;
+grid on;
+box on;
 xlabel('NA_x');
 ylabel('NA_y');
+title('LED Positions: Design / Init / Final');
+legend('Designed', 'Precalibrated', 'Initialization', 'Final', 'Location', 'best');
+
+allUV = [freqUV_design; freqUV_cal; freqUV; freqUV_final];
+xPad = 0.05 * range(allUV(:,1));
+yPad = 0.05 * range(allUV(:,2));
+xlim([min(allUV(:,1)) - xPad, max(allUV(:,1)) + xPad]);
+ylim([min(allUV(:,2)) - yPad, max(allUV(:,2)) + yPad]);
+
+hold off;
 
 %% Save
-
-%Convert names to standard
 obj=objR;
 pupil=Pupil;
 NA_used=NA;
-%NA_obj
 NA_self_cal=NA_cal;
 cost=errorR;
-dpix_recon=(dpix_c./mag)*NsampR(1)./nObj(1); %Pixel size in the reconstruction %pscrop
+dpix_recon=(dpix_c./mag)*NsampR(1)./nObj(1); 
 source_list_na=freqUV_final.*lambda;
 source_list_na_design=freqUV_design.*lambda;
 source_list_na_cal=freqUV_cal.*lambda;
 source_list_na_init=freqUV.*lambda;
 t_self_cal=t_cal;
-%t_total
 wavelength=lambda;
 runVar.IbkThr=IbkThr;
 runVar.OP_alpha=opts.OP_alpha;
@@ -288,30 +260,21 @@ runVar.maxIter=opts.maxIter;
 
 outDir = [base_dir 'results' filesep];
 
-% ...
-
 if ~exist(outDir, 'dir')
     mkdir(outDir)
 end
 
-% ...
-
 save([outDir in_file '_output_selfCal.mat'], 'obj', 'pupil', 'NA_used', 'NA_obj', 'NA_self_cal', 'cost', 'dpix_recon', ...
     'source_list_na', 'source_list_na_design', 'source_list_na_init', 't_self_cal', 't_total', 'wavelength', 'runVar')
+
 %% Sample + Fourier overlap view
 figure();
-
-% Reconstructed sample
 subplot(1,2,1);
 imagesc(abs(objR));
-axis image off;
-colormap gray;
-colorbar;
+axis image off; colormap gray; colorbar;
 title('Reconstructed Sample (Amplitude)');
 
-% Fourier overlap coverage
 subplot(1,2,2);
-
 fCut = NA_obj / lambda;
 kMax = max(sqrt(sum(freqUV_final.^2, 2))) + fCut;
 res = 500;
@@ -327,14 +290,10 @@ end
 
 imagesc(kx, ky, coverage);
 set(gca, 'YDir', 'normal');
-axis image;
-colormap jet;
-colorbar;
+axis image; colormap jet; colorbar;
 title('Fourier Overlap Coverage');
-xlabel('k_x (1/\mum)');
-ylabel('k_y (1/\mum)');
+xlabel('k_x (1/\mum)'); ylabel('k_y (1/\mum)');
 hold on;
-
 th = linspace(0, 2*pi, 200);
 for ii = 1:size(freqUV_final, 1)
     xCirc = freqUV_final(ii,1) + fCut*cos(th);

@@ -76,6 +76,8 @@ err = zeros(1,opts.maxIter);
 iter = 0;
 scale = opts.scale;
 
+freqUV_init = freqUV;
+
 %Spatial coordinates for object space
 x_obj = opts.x_obj;
 y_obj = opts.y_obj;
@@ -89,7 +91,7 @@ y_obj = opts.y_obj;
 % objRsave=zeros([size(opts.O0) opts.maxIter+1]);
 
 %% Display init
-fprintf('|  Iteration  |   Image   |      RSME     |  LED Pos. Step |\n');
+fprintf('|  Iteration  |   Image   |      cost     |  LED Pos. Step |\n');
 fprintf('+-------------+-----------+---------------+----------------+\n');
 fprintf('|     %3d     |    -/-    |       -       |     %.3f      |\n',iter,0);
 
@@ -100,6 +102,7 @@ if opts.display
         o = F(objR);
     end
     f1 = figure(88);
+    clf(f1);
     if ~contains(opts.position_calibration_type, 'online')
         subplot(221); imagesc(abs(o)); axis image; colormap gray; colorbar;
         title('Object Amp.');
@@ -119,10 +122,15 @@ if opts.display
         subplot(2,4,6); imagesc(angle(Pup).*abs(Pup)); axis image; colorbar;
         title('Pupil Phase');
 
-        subplot(2,4,[3,4,7,8]); scatter(freqUV(:,1), freqUV(:,2)); axis image
+        subplot(2,4,[3,4,7,8]);
+        cla; hold on;
+        scatter(freqUV(:,1), freqUV(:,2), 35, 'g', 'filled');
+        axis image; grid on; box on;
+        xlim([-1.5, 1.5]); ylim([-1.5, 1.5]);
         title('LED Positions');
         xlabel('NA_x'); ylabel('NA_y');
-        xlim([-1,1]); ylim([-1,1]);
+        legend('Current', 'Location', 'best');
+        hold off;
     end
     drawnow;
 end
@@ -311,8 +319,8 @@ err2=err(iter);
                 freqUV(:,2) - freqUV_prev(:,2), ...
                 0, 'k', 'LineWidth', 1);
 
-            axis image;
-            xlim([-1, 1]); ylim([-1, 1]);
+            axis image; grid on; box on;
+            xlim([-1.5, 1.5]); ylim([-1.5, 1.5]);
             title('LED Positions');
             xlabel('NA_x'); ylabel('NA_y');
             legend('Previous', 'Current', 'Move', 'Location', 'best');
@@ -324,7 +332,38 @@ err2=err(iter);
     fprintf('|     %3d     |    -/-    |    %.2e   |     %.3f      |\n',iter,err2,norm(freqUV_prev - freqUV));
 end
 
+if opts.display
+    f1 = figure(88);
+    clf(f1);
+
+    if strcmp(opts.mode,'real')
+        o = objR;
+    elseif strcmp(opts.mode,'fourier')
+        o = F(objR);
+    end
+
+    subplot(2,4,1); imagesc(abs(o)); axis image; colormap gray; colorbar; title('Object Amp.');
+    subplot(2,4,2); imagesc(angle(o)); axis image; colormap gray; colorbar; title('Object Phase');
+    subplot(2,4,5); imagesc(abs(Pup)); axis image; colormap gray; colorbar; title('Pupil Amp');
+    subplot(2,4,6); imagesc(angle(Pup).*abs(Pup)); axis image; colorbar; title('Pupil Phase');
+
+    subplot(2,4,[3,4,7,8]);
+    cla; hold on;
+    scatter(freqUV_init(:,1), freqUV_init(:,2), 25, 'r', 'filled');
+    scatter(freqUV(:,1),        freqUV(:,2),        35, 'g', 'filled');
+    quiver(freqUV_init(:,1), freqUV_init(:,2), ...
+        freqUV(:,1) - freqUV_init(:,1), ...
+        freqUV(:,2) - freqUV_init(:,2), ...
+        0, 'k', 'LineWidth', 1);
+    axis image; grid on; box on;
+    xlim([-1.5, 1.5]); ylim([-1.5, 1.5]);
+    title('LED Positions');
+    xlabel('NA_x'); ylabel('NA_y');
+    legend('Initial', 'Final', 'Move', 'Location', 'best');
+    hold off;
+
+    drawnow;
+end
 time = toc;
 
 end
-

@@ -34,21 +34,11 @@ m = (1:NsampR(2))-round((NsampR(2)+1)/2); %horizontal, col index (x)
 % assume a circular pupil function, lpf due to finite NA
 w_NA = double(sqrt((nn/um_idx(1)).^2+(mm/um_idx(2)).^2)<1); %Find locations of acceptable circle in k-space
 
-% h = fspecial('gaussian',10,5);
-% w_NA = imfilter(w_NA,h);
-
 % support of OTF (optical transfer function) is 2x of ATF(NA)
 Ps_otf = double(sqrt((nn/um_idx(1)).^2+(mm/um_idx(2)).^2)<2);
 
 phC = ones(NsampR);
-% phC(ridx<0.8*um_idx&ridx>0.7*um_idx) = 0.5;
-% aberration modeled by a phase function
 aberration = ones(NsampR);
-% aberration = exp(pi/2*1i*(exp(-(mm-20).^2/50^2-(nn+40).^2/150^2))-...
-%     pi/8*1i*(exp(-(mm+40).^2/100^2-(nn-80).^2/80^2))+...
-%     pi/3*1i*(exp(-(mm).^2/60^2-(nn-10).^2/30^2)));
-%aberration = ones(N_m);
-
 pupil = w_NA.*phC.*aberration;
 
 % maxium spatial frequency achievable based on the maximum illumination
@@ -61,49 +51,29 @@ NA_s = um_p*lambda;
 disp(['synthetic NA is ',num2str(NA_s)]);
 
 % assume the max spatial freq of the original object
-% um_obj>um_p
-% assume the # of pixels of the original object
-% upsample by 2 for intensity
-N_obj = round(um_p./du)*2*2; %Solving for the number of samples in freq space
-%Follows rate = 2*BW where BW=um_p (max spatial freq) and rate = N_obj/du
-%(num samples/sample size)
-
-% need to enforce N_obj/Np = integer to ensure no FT artifacts
+N_obj = round(um_p./du)*2*2; 
 N_obj = ceil(N_obj/NsampR)*NsampR;
-%%%%% Trying something out
-%N_obj=NsampR; %Not normal line!
-% max spatial freq of the original object
-um_obj = du.*N_obj/2; 
 
-% sampling size of the object (=pixel size of the test image)
+% --- PATCH: Force at least 2x oversampling to prevent crop out-of-bounds ---
+N_obj = max(N_obj, 2*NsampR);
+N_obj = ceil(N_obj/NsampR)*NsampR;
+% -------------------------------------------------------------------------
+
+um_obj = du.*N_obj/2; 
 dx_obj = 1./um_obj./2; 
+
 % spatial coordiates for object space
 [x,y] = meshgrid((-N_obj(2)/2:N_obj(2)/2-1).*dx_obj(2),(-N_obj(1)/2:N_obj(1)/2-1).*dx_obj(1));
-% [xn,yn] = meshgrid(-1/2:1/N_obj(2):1/2-1/N_obj(2),-1/2:1/N_obj(1):1/2-1/N_obj(1));
-%Spatial coordinates for image space
 [x0,y0]=meshgrid((-NsampR(2)/2:NsampR(2)/2 - 1).*dpix_m,(-NsampR(1)/2:NsampR(1)/2 - 1).*dpix_m);
-dx_img=dpix_m; %sampling size in image (demagnified pixel)
+dx_img=dpix_m; 
 
-%spatial frequency coordinates
-% for object space
+% spatial frequency coordinates
 [u,v] = meshgrid(-um_obj(2):du(2):um_obj(2)-du(2),-um_obj(1):du(1):um_obj(1)-du(1));
-% for image space
 [u0,v0] = meshgrid(-du(2)*NsampR(2)/2:du(2):du(2)*NsampR(2)/2-du(2),...
     -du(1)*NsampR(1)/2:du(1):du(1)*NsampR(1)/2-du(1));
 
 %Define k-space for these coordinates
 k=pi*lambda*(u.^2+v.^2)./n_r;
 k0=pi*lambda*(u0.^2+v0.^2)./n_r;
-xObj=(pi/lambda)*(x.^2 + y.^2); %Should all these things include n_r?
-xImg=(pi/lambda)*(x0.^2 + y0.^2);
-
-%compute depth sectioning capability
-DOF0 = lambda/NA^2/2;
-DOFs = lambda/NA_s^2/2;
-
-%resolution
-res0 = lambda/NA/2;
-res_s = lambda/NA_s/2;
 
 end
-

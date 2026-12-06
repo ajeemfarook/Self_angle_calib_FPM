@@ -3,8 +3,8 @@
 addpath('Utilities')
 
 % *** Input and output file names *** %
-inFile='data/LED_RT_input.mat';
-outFile='data/LED_RT_output_selfCal.mat';
+inFile='data1/LED_RT_input.mat';
+outFile='data1/LED_RT_output_selfCal.mat';
 
 % *** Imaging system parameters *** %
 % Define:
@@ -22,30 +22,24 @@ NA=selfCal.metadata.objective.na;
 mag=selfCal.metadata.objective.mag*selfCal.metadata.objective.system_mag;
 dpix_c=selfCal.metadata.camera.pixel_size_um;
 lambda=selfCal.metadata.illumination.wavelength_um;
-%freqUV=selfCal.metadata.source_list.na_design/lambda;
-
-freqUV = double(selfCal.metadata.source_list.na_design);
-if size(freqUV, 2) ~= 2 && size(freqUV, 1) == 2
-    freqUV = freqUV.';
-end
-freqUV = freqUV ./ lambda;
+freqUV=selfCal.metadata.source_list.na_design/lambda;
 
 % *** Controls for removing outliers *** %
 removeOut=1; %Whether you want to remove outliers and extend to darkfield (generally a good idea)
-method='rigidScale'; %Option for transformation from original guess to new
+method='rigid'; %Option for transformation from original guess to new
 %guess, used to remove outliers that do not fit that transformation.
 %Possibilities are: 'rigid' (rotation and shift),'rigidScale' (rotation, shift, & scale),
 %'affine'(rotation, shift, scale, & shear), 'projective'
 alpha=2; %Multiplier by stdev to get outliers (usually 2-3)
-scale=0.4; %Value between 0.01 and 0.99; what the weight of suspected outliers is multiplied by at each iteration
-tol=0.06; %Level where we consider something an outlier (should be low, ~0.05)
+scale=0.5; %Value between 0.01 and 0.99; what the weight of suspected outliers is multiplied by at each iteration
+tol=0.05; %Level where we consider something an outlier (should be low, ~0.05)
 
 % *** Controls for circle-finding *** %
 rScan=[5 0.5]; %[+/- to scan, delta(r)] %Radius scan boundaries and granularity
 %Row #1 = radius estimation, row #2 = center estimation
 thScan=[10 1; 5  0.5]; %Theta scan boundaries and granularity
 dScan=[20 1; 5 0.5]; %Distance scan boundaries and granularity
-calRad=1; %Whether or not to calibrate the radius (recommended to do so)
+calRad=0; %Whether or not to calibrate the radius (recommended to do so)
 
 %% Functions
 F = @(x) fftshift(fft2(ifftshift(x))); %Fourier Transform
@@ -99,9 +93,7 @@ freqXY2=pol2Cart(freqDTh2,XYmid);
 
 %% Format output & save
 %Convert back to k-space values
-
-freqUV_cal = (freqXY2 - XYmid) ./ con;
-%freqUV_cal=(freqXY2-repmat(XYmid,[numImg 1]))./con;
+freqUV_cal=(freqXY2-repmat(XYmid,[numImg 1]))./con;
 freqUV_noRemoveOut=(freqXY_noRemoveOut-repmat(XYmid,[numImg 1]))./con;
 NA_cal=(rad_cal./con).*lambda;
 w_NA_cal=double(sqrt(uI.^2 + vI.^2)<rad_cal);

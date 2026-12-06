@@ -28,8 +28,6 @@ end
 
 Iest=Ft(F(img).*pupil);
 
-
-rmse = squeeze(sqrt(sum(sum((abs(Iest) - double(img)).^2))./numel(img(:,:,1))));
-%rmse=squeeze(sqrt(sum(sum((abs(Iest)-img).^2))./numel(img(:,:,1))));
+rmse=squeeze(sqrt(sum(sum((abs(Iest)-img).^2))./numel(img(:,:,1))));
 
 end
