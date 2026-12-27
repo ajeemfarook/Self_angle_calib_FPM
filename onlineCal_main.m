@@ -44,7 +44,7 @@ use_dpc_initialization=0; % <--- PATCH: Set to 0 (dpc_phaseimaging.m is missing)
 nUsed=0; %0=all; -1=BF; >0, use that # sorted from lowest to highest NA
 z0=0; %Defocus amount (um)
 opts.tol = 1; %tol: maximum change of error allowed in two consecutive iterations
-opts.maxIter = 50; %maxIter: maximum iterations 
+opts.maxIter = 12; %maxIter: maximum iterations 
 opts.minIter = 25; %minIter: minimum iterations
 opts.monotone = 1; %monotone (1, default)
 opts.iters = 1; %Initialize iteration counter
@@ -208,7 +208,16 @@ opts.DFI = DFI;
 outFile = in_file; 
 param = outFile;
 
-figH=figure(); imagesc(-angle(objR)); 
+% Phase sign convention: original script plotted -angle(objR).
+% flipPhase = true  -> plot +angle(objR) (flipped relative to original)
+% flipPhase = false -> plot -angle(objR) (original behaviour)
+flipPhase = true;
+if flipPhase
+    phaseObj = angle(objR);
+else
+    phaseObj = -angle(objR);
+end
+figH=figure(); imagesc(phaseObj); 
 axis image; colormap gray; axis off; title(['Phase(Obj); param = ' param ]); colorbar; set(figH,'color','w')
 
 figH=figure(); imagesc(abs(objR)); axis image; colormap gray; title(['abs(Obj); param = ' param ]); colorbar; set(figH,'color','w')
