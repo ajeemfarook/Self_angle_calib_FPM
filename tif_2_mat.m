@@ -1,3 +1,4 @@
+%% convert_tif_to_input_ring.m
 % FULL VERSION — QHY5III224C
 % Automatically calculates ring NAs from physical geometry.
 % Naming: BF_0, BF_1..BF_8, DF1_1..DF1_16, DF2_1..DF2_24 (49 frames)
